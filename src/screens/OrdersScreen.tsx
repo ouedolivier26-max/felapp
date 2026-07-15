@@ -61,12 +61,22 @@ export default function OrdersScreen() {
           source={{ uri: 'https://via.placeholder.com/100' }} // photo de profil par défaut
           style={styles.profileImage}
         />
-        <View>
-          <Text style={styles.userName}>{user?.name || 'Utilisateur'}</Text>
-          <Text style={styles.userEmail}>{user?.email || 'email inconnu'}</Text>
-          <Text style={styles.userPhone}>{user?.phone || 'Telephone'}</Text>
-          <Text style={styles.userVille}>{user?.ville || 'Ville'}</Text>
-          <Text style={styles.userAdresse}>{user?.adresse || 'adresse'}</Text>
+        <View style={styles.userInfo}>
+          <Text style={styles.userName} numberOfLines={1}>
+            {user?.name || 'Utilisateur'}
+          </Text>
+          <Text style={styles.userEmail} numberOfLines={1}>
+            {user?.email || 'email inconnu'}
+          </Text>
+          <Text style={styles.userPhone} numberOfLines={1}>
+            {user?.phone || 'Telephone'}
+          </Text>
+          <Text style={styles.userVille} numberOfLines={1}>
+            {user?.ville || 'Ville'}
+          </Text>
+          <Text style={styles.userAdresse} numberOfLines={1}>
+            {user?.adresse || 'adresse'}
+          </Text>
         </View>
         <View style={styles.dateSection}>
           <Text style={styles.dateText}>{new Date().toLocaleDateString('fr-FR')}</Text>
@@ -77,7 +87,7 @@ export default function OrdersScreen() {
       </View>
 
       {/* Titre */}
-      <Text style={styles.title}>�️ Vos produits</Text>
+      <Text style={styles.title}>🗃️ Vos produits</Text>
 
       <TextInput
         style={styles.searchInput}
@@ -141,7 +151,8 @@ export default function OrdersScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, padding: 16, backgroundColor: '#fff' },
   profileSection: { flexDirection: 'row', alignItems: 'center', marginBottom: 20 },
-  profileImage: { width: 80, height: 80, borderRadius: 40, marginRight: 16 },
+  profileImage: { width: 80, height: 80, borderRadius: 40, marginRight: 16, flexShrink: 0 },
+  userInfo: { flex: 1, minWidth: 0 },
   userName: { fontSize: 20, fontWeight: 'bold', color: '#333' },
   userEmail: { fontSize: 14, color: '#666' },
   userPhone: { fontSize: 14, color: '#666' },
@@ -149,7 +160,7 @@ const styles = StyleSheet.create({
   userAdresse: { fontSize: 14, color: '#666' },
   userPhoto: { fontSize: 14, color: '#666' },
   userRole: { fontSize: 14, color: '#666' },
-  dateSection: { marginLeft: 'auto', alignItems: 'flex-end' },
+  dateSection: { flexShrink: 0, alignItems: 'flex-end', marginLeft: 12 },
   dateText: { fontSize: 14, fontWeight: '600', color: '#444' },
   lastLogin: { fontSize: 12, color: '#777' },
   title: { fontSize: 18, fontWeight: 'bold', marginBottom: 10 },
