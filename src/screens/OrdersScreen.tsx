@@ -1,6 +1,21 @@
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Animated,
+  Dimensions,
+  FlatList,
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { getOrders, getUserProfile } from '../api/api';
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const PANEL_WIDTH = Math.min(SCREEN_WIDTH * 0.8, 340);
 
 const getStatusLabel = (status?: string) => {
   switch (status) {
@@ -15,6 +30,26 @@ const getStatusLabel = (status?: string) => {
   }
 };
 
+const getInitials = (name?: string) => {
+  if (!name) return '?';
+  const parts = name.trim().split(' ').filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
+  return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
+};
+
+function UserInfoRow({ icon, label, value }: { icon: string; label: string; value: string }) {
+  return (
+    <View style={styles.infoRow}>
+      <Text style={styles.infoIcon}>{icon}</Text>
+      <View style={styles.infoTextWrap}>
+        <Text style={styles.infoLabel}>{label}</Text>
+        <Text style={styles.infoValue} numberOfLines={2}>{value}</Text>
+      </View>
+    </View>
+  );
+}
+
 export default function OrdersScreen() {
   const [orders, setOrders] = useState<any[]>([]);
   const [user, setUser] = useState<any>(null);
@@ -22,6 +57,10 @@ export default function OrdersScreen() {
   const [loadingUser, setLoadingUser] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [panelVisible, setPanelVisible] = useState<boolean>(false);
+
+  const translateX = useRef(new Animated.Value(PANEL_WIDTH)).current;
+  const overlayOpacity = useRef(new Animated.Value(0)).current;
 
   const recentOrders = orders.slice(0, 3);
   const displayedOrders = searchQuery.trim() ? orders : recentOrders;
@@ -53,41 +92,57 @@ export default function OrdersScreen() {
       .finally(() => setLoadingUser(false));
   }, []);
 
+  const openPanel = () => {
+    setPanelVisible(true);
+    Animated.parallel([
+      Animated.timing(translateX, {
+        toValue: 0,
+        duration: 260,
+        useNativeDriver: true,
+      }),
+      Animated.timing(overlayOpacity, {
+        toValue: 1,
+        duration: 260,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  };
+
+  const closePanel = () => {
+    Animated.parallel([
+      Animated.timing(translateX, {
+        toValue: PANEL_WIDTH,
+        duration: 220,
+        useNativeDriver: true,
+      }),
+      Animated.timing(overlayOpacity, {
+        toValue: 0,
+        duration: 220,
+        useNativeDriver: true,
+      }),
+    ]).start(() => setPanelVisible(false));
+  };
+
   return (
     <View style={styles.container}>
-      {/* Section profil utilisateur */}
-      <View style={styles.profileSection}>
-        <Image
-          source={{ uri: 'https://via.placeholder.com/100' }} // photo de profil par défaut
-          style={styles.profileImage}
-        />
-        <View style={styles.userInfo}>
-          <Text style={styles.userName} numberOfLines={1}>
-            {user?.name || 'Utilisateur'}
-          </Text>
-          <Text style={styles.userEmail} numberOfLines={1}>
-            {user?.email || 'email inconnu'}
-          </Text>
-          <Text style={styles.userPhone} numberOfLines={1}>
-            {user?.phone || 'Telephone'}
-          </Text>
-          <Text style={styles.userVille} numberOfLines={1}>
-            {user?.ville || 'Ville'}
-          </Text>
-          <Text style={styles.userAdresse} numberOfLines={1}>
-            {user?.adresse || 'adresse'}
-          </Text>
-        </View>
-        <View style={styles.dateSection}>
-          <Text style={styles.dateText}>{new Date().toLocaleDateString('fr-FR')}</Text>
-          <Text style={styles.lastLogin}>
-            Dernière connexion à {user?.last_login || 'N/A'}
-          </Text>
-        </View>
-      </View>
+      {/* En-tête : titre + icône profil */}
+      <View style={styles.header}>
+        <Text style={styles.headerTitle}>🗃️ Vos produits</Text>
 
-      {/* Titre */}
-      <Text style={styles.title}>🗃️ Vos produits</Text>
+        <TouchableOpacity
+          style={styles.avatarButton}
+          onPress={openPanel}
+          activeOpacity={0.75}
+          accessibilityRole="button"
+          accessibilityLabel="Ouvrir mon profil"
+        >
+          {loadingUser ? (
+            <ActivityIndicator size="small" color="#fff" />
+          ) : (
+            <Text style={styles.avatarInitials}>{getInitials(user?.name)}</Text>
+          )}
+        </TouchableOpacity>
+      </View>
 
       <TextInput
         style={styles.searchInput}
@@ -144,26 +199,86 @@ export default function OrdersScreen() {
           )}
         </View>
       )}
+
+      {/* Panneau latéral profil */}
+      <Modal
+        visible={panelVisible}
+        transparent
+        animationType="none"
+        onRequestClose={closePanel}
+        statusBarTranslucent
+      >
+        <View style={styles.modalRoot}>
+          <Animated.View style={[styles.overlay, { opacity: overlayOpacity }]}>
+            <Pressable style={StyleSheet.absoluteFill} onPress={closePanel} />
+          </Animated.View>
+
+          <Animated.View
+            style={[
+              styles.panel,
+              { width: PANEL_WIDTH, transform: [{ translateX }] },
+            ]}
+          >
+            <View style={styles.panelHeader}>
+              <View style={styles.panelAvatar}>
+                <Text style={styles.panelAvatarInitials}>{getInitials(user?.name)}</Text>
+              </View>
+              <TouchableOpacity onPress={closePanel} style={styles.closeButton} accessibilityLabel="Fermer">
+                <Text style={styles.closeButtonText}>✕</Text>
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.panelName}>{user?.name || 'Utilisateur'}</Text>
+            <Text style={styles.panelSubtitle}>{user?.email || 'email inconnu'}</Text>
+
+            <View style={styles.divider} />
+
+            <UserInfoRow icon="📧" label="Email" value={user?.email || 'email inconnu'} />
+            <UserInfoRow icon="📱" label="Téléphone" value={user?.phone || 'Non renseigné'} />
+            <UserInfoRow icon="🏙️" label="Ville" value={user?.ville || 'Non renseignée'} />
+            <UserInfoRow icon="📍" label="Adresse" value={user?.adresse || 'Non renseignée'} />
+
+            <View style={styles.divider} />
+
+            <View style={styles.panelFooter}>
+              <Text style={styles.footerDate}>{new Date().toLocaleDateString('fr-FR')}</Text>
+              <Text style={styles.footerLastLogin}>
+                Dernière connexion à {user?.last_login || 'N/A'}
+              </Text>
+            </View>
+          </Animated.View>
+        </View>
+      </Modal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, padding: 16, backgroundColor: '#fff' },
-  profileSection: { flexDirection: 'row', alignItems: 'center', marginBottom: 20 },
-  profileImage: { width: 80, height: 80, borderRadius: 40, marginRight: 16, flexShrink: 0 },
-  userInfo: { flex: 1, minWidth: 0 },
-  userName: { fontSize: 20, fontWeight: 'bold', color: '#333' },
-  userEmail: { fontSize: 14, color: '#666' },
-  userPhone: { fontSize: 14, color: '#666' },
-  userVille: { fontSize: 14, color: '#666' },
-  userAdresse: { fontSize: 14, color: '#666' },
-  userPhoto: { fontSize: 14, color: '#666' },
-  userRole: { fontSize: 14, color: '#666' },
-  dateSection: { flexShrink: 0, alignItems: 'flex-end', marginLeft: 12 },
-  dateText: { fontSize: 14, fontWeight: '600', color: '#444' },
-  lastLogin: { fontSize: 12, color: '#777' },
-  title: { fontSize: 18, fontWeight: 'bold', marginBottom: 10 },
+
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 16,
+  },
+  headerTitle: { fontSize: 18, fontWeight: 'bold', color: '#1a1a1a' },
+
+  avatarButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: '#EA580C',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  avatarInitials: { color: '#fff', fontSize: 16, fontWeight: '700' },
+
   searchInput: {
     borderWidth: 1,
     borderColor: '#ddd',
@@ -173,6 +288,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     color: '#333',
   },
+
   listSection: { flex: 1 },
   recentSection: { marginBottom: 16 },
   sectionTitle: { fontSize: 16, fontWeight: '600', marginBottom: 8, color: '#333' },
@@ -182,4 +298,65 @@ const styles = StyleSheet.create({
   cardText: { fontSize: 14, color: '#555' },
   emptyText: { color: '#777', fontSize: 14, textAlign: 'center', marginTop: 20 },
   errorText: { color: '#c0392b', fontSize: 14, textAlign: 'center', marginTop: 20 },
+
+  // Panneau latéral
+  modalRoot: { flex: 1, flexDirection: 'row' },
+  overlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+  },
+  panel: {
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    bottom: 0,
+    backgroundColor: '#fff',
+    paddingTop: 56,
+    paddingHorizontal: 20,
+    paddingBottom: 28,
+    shadowColor: '#000',
+    shadowOffset: { width: -2, height: 0 },
+    shadowOpacity: 0.2,
+    shadowRadius: 10,
+    elevation: 12,
+  },
+  panelHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  panelAvatar: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: '#EA580C',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  panelAvatarInitials: { color: '#fff', fontSize: 20, fontWeight: '700' },
+  closeButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#f2f2f2',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  closeButtonText: { fontSize: 15, color: '#555', fontWeight: '600' },
+
+  panelName: { fontSize: 19, fontWeight: 'bold', color: '#1a1a1a', marginTop: 4 },
+  panelSubtitle: { fontSize: 13, color: '#888', marginTop: 2, marginBottom: 4 },
+
+  divider: { height: 1, backgroundColor: '#eee', marginVertical: 16 },
+
+  infoRow: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 16 },
+  infoIcon: { fontSize: 18, width: 28 },
+  infoTextWrap: { flex: 1, minWidth: 0 },
+  infoLabel: { fontSize: 12, color: '#999', marginBottom: 2 },
+  infoValue: { fontSize: 14, color: '#333', fontWeight: '500' },
+
+  panelFooter: { marginTop: 'auto' },
+  footerDate: { fontSize: 13, fontWeight: '600', color: '#444' },
+  footerLastLogin: { fontSize: 12, color: '#888', marginTop: 2 },
 });
